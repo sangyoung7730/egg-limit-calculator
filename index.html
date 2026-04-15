@@ -467,10 +467,18 @@ function calc(){
         log+=`${D[sd]}(${weights[idx]}/${totalWeight.toFixed(1)}x${BUF}=${allocated}) `;
       });
 
-      batchInfo.push({incDay,stock:batchStock,inc:batchInc,pool,sellDays});
+      // 배치별 한정수량 합계와 잔여 계산
+      const batchLimit=sellDays.reduce((s,sd)=>{
+        const ratio=W[sd]/totalWeight;
+        return s+Math.floor(pool*ratio*BUF);
+      },0);
+      const batchRemain=pool-batchLimit;
+
+      batchInfo.push({incDay,stock:batchStock,inc:batchInc,pool,sellDays,batchLimit,remain:batchRemain});
       dayInfo[incDay].incoming=batchInc;
       dayInfo[incDay].stock=batchStock;
       dayInfo[incDay].pool=pool;
+      dayInfo[incDay].remain=batchRemain;
     });
 
     // dayInfo에 limit 반영
@@ -482,7 +490,8 @@ function calc(){
 
     results.push({p,inc,stocks,limit,weekTotal,incTotal,stockTotal,dayInfo,batchInfo});
     log+=`\n\n  >> 주간 한정수량: ${limit.map((v,i)=>D[i]+':'+v).join(' | ')} = 합계 ${weekTotal}`;
-    log+=`\n  >> 총재고(${stockTotal}) + 총입고(${incTotal}) = ${stockTotal+incTotal} | 한정합계 ${weekTotal} | 여유 ${stockTotal+incTotal-weekTotal}\n`;
+    log+=`\n  >> 총재고(${stockTotal}) + 총입고(${incTotal}) = ${stockTotal+incTotal} | 한정합계 ${weekTotal} | 여유 ${stockTotal+incTotal-weekTotal}`;
+    log+=`\n  >> 입고일별 잔여: ${batchInfo.map(b=>`${D[b.incDay]}(${b.pool}-${b.batchLimit}=${b.remain})`).join(' | ')}\n`;
   });
 
   renderResult(results,log);
@@ -511,21 +520,28 @@ function renderResult(R,log){
   // 결과 테이블
   let h='<thead><tr><th>품목</th>';
   D.forEach((d,i)=>h+=`<th class="${i===0?'day-sun':i===6?'day-sat':''}">${d}</th>`);
-  h+='<th>합계</th></tr></thead><tbody>';
+  h+='<th>합계</th><th>잔여</th></tr></thead><tbody>';
 
   R.forEach(r=>{
+    const totalPool=r.stockTotal+r.incTotal;
+    const totalRemain=totalPool-r.weekTotal;
     h+=`<tr><td class="lbl" style="border-left:3px solid ${r.p.c}">${r.p.nm}<br><span style="font-size:10px;color:#64748b">${r.p.id}</span></td>`;
     for(let d=0;d<7;d++){
       const v=r.limit[d];
       const isInc=r.p.inc.includes(d);
       const incQ=r.inc[d]||0;
       const stkQ=r.stocks[d]||0;
+      const di=r.dayInfo[d];
+      const batchRemain=di.remain!==undefined?di.remain:null;
       const cls=v===0&&!isInc?'':isInc?'inc-day':'sell-day';
       h+=`<td class="${cls}">`;
       if(isInc){
         h+=`<span class="r-stk">재고 ${stkQ.toLocaleString()}</span>`;
         h+=`<span class="r-inc">+입고 ${incQ.toLocaleString()}</span>`;
         h+=`<span class="r-pool">= ${(stkQ+incQ).toLocaleString()}</span>`;
+        if(batchRemain!==null){
+          h+=`<span style="font-size:10px;color:${batchRemain>=0?'#22d3ee':'#f87171'};display:block;margin-top:2px">잔여 ${batchRemain.toLocaleString()}</span>`;
+        }
       }
       if(v>0){
         h+=`<span class="r-num">${v.toLocaleString()}</span>`;
@@ -535,15 +551,20 @@ function renderResult(R,log){
       }
       h+=`</td>`;
     }
-    h+=`<td style="font-weight:700;color:#60a5fa;font-size:14px">${r.weekTotal.toLocaleString()}</td></tr>`;
+    h+=`<td style="font-weight:700;color:#60a5fa;font-size:14px">${r.weekTotal.toLocaleString()}</td>`;
+    h+=`<td style="font-weight:700;color:${totalRemain>=0?'#22d3ee':'#f87171'};font-size:14px">${totalRemain.toLocaleString()}</td></tr>`;
   });
 
   // 합계 행
   const dayT=[0,0,0,0,0,0,0];
   R.forEach(r=>r.limit.forEach((v,i)=>dayT[i]+=v));
+  const grandPool=R.reduce((s,r)=>s+r.stockTotal+r.incTotal,0);
+  const grandLimit=dayT.reduce((a,b)=>a+b,0);
+  const grandRemain=grandPool-grandLimit;
   h+=`<tr class="total-row"><td class="lbl" style="font-weight:800">일자별 합계</td>`;
   dayT.forEach(t=>h+=`<td>${t.toLocaleString()}</td>`);
-  h+=`<td style="color:#60a5fa;font-size:15px">${dayT.reduce((a,b)=>a+b,0).toLocaleString()}</td></tr>`;
+  h+=`<td style="color:#60a5fa;font-size:15px">${grandLimit.toLocaleString()}</td>`;
+  h+=`<td style="color:${grandRemain>=0?'#22d3ee':'#f87171'};font-size:15px">${grandRemain.toLocaleString()}</td></tr>`;
   h+='</tbody>';
   document.getElementById('resultTbl').innerHTML=h;
 
@@ -562,14 +583,17 @@ function renderResult(R,log){
       Object.keys(r.p.sell).forEach(k=>{
         if(r.p.sell[k].map(x=>x%7).includes(d))fromInc=Number(k);
       });
+      const di=r.dayInfo[d];
+      const batchRem=di.remain!==undefined?di.remain:null;
       f+=`<div class="flow-c ${isInc?'is-inc':''} ${isSell?'is-sell':''}">`;
       if(isInc){
         f+=`<div class="fs">재고 ${stkQ.toLocaleString()}</div>`;
         f+=`<div class="fi">+입고 ${incQ.toLocaleString()}</div>`;
+        if(batchRem!==null)f+=`<div style="font-size:10px;color:${batchRem>=0?'#22d3ee':'#f87171'}">잔여 ${batchRem.toLocaleString()}</div>`;
       }
       if(isSell){
         f+=`<div class="fn">${r.limit[d].toLocaleString()}</div>`;
-        if(fromInc!==null)f+=`<div class="fd">${D[fromInc]}분 (${(r.stocks[fromInc]||0)+(r.inc[fromInc]||0)})</div>`;
+        if(fromInc!==null)f+=`<div class="fd">${D[fromInc]}분</div>`;
       }else if(!isInc){f+=`<div style="color:#1e3050">-</div>`}
       f+=`</div>`;
     }
