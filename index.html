@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>유정란 한정수량 자동설정</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Malgun Gothic',sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh}
+.header{background:linear-gradient(135deg,#1e293b 0%,#0c1222 100%);padding:18px 28px;border-bottom:1px solid #334155;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.header h1{font-size:20px;color:#f8fafc;font-weight:800}
+.header p{font-size:12px;color:#94a3b8}
+.header .date{font-size:13px;color:#64748b}
+.wrap{max-width:1480px;margin:0 auto;padding:16px 20px}
+
+.card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:18px;margin-bottom:14px}
+.card h2{font-size:15px;color:#f1f5f9;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #334155;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+
+/* Tabs */
+.tabs{display:flex;background:#0f172a;border-radius:8px;border:1px solid #334155;margin-bottom:14px;overflow:hidden}
+.tab{flex:1;padding:11px;text-align:center;font-size:13px;font-weight:600;cursor:pointer;color:#64748b;transition:.15s}
+.tab:hover{color:#e2e8f0;background:#1e293b}
+.tab.active{color:#fbbf24;background:#1e293b;box-shadow:inset 0 -2px 0 #fbbf24}
+.tc{display:none}.tc.active{display:block}
+
+/* Summary */
+.srow{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.sc{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:12px;text-align:center}
+.sc .n{font-size:22px;font-weight:800;color:#fbbf24}
+.sc .l{font-size:11px;color:#94a3b8;margin-top:2px}
+.sc.g .n{color:#4ade80}.sc.b .n{color:#60a5fa}.sc.r .n{color:#f87171}
+
+/* Tables */
+.tbl{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+.tbl th{background:#0f172a;color:#94a3b8;padding:8px 6px;text-align:center;font-size:11px;font-weight:700;border:1px solid #1e293b}
+.tbl td{padding:6px;text-align:center;border:1px solid #1e3050;vertical-align:middle}
+.tbl .lbl{text-align:left;padding-left:10px;font-weight:600;font-size:12px;white-space:nowrap}
+.tbl input{width:100%;padding:6px 4px;background:#0f172a;border:1px solid #334155;border-radius:4px;color:#e2e8f0;font-size:13px;text-align:center;font-family:inherit}
+.tbl input:focus{outline:none;border-color:#3b82f6}
+.tbl input.inc{border-color:#22c55e;background:#0a1f0a}
+.tbl input.stk{border-color:#f59e0b;background:#1a1500}
+.tbl .day-sun{color:#f87171}.tbl .day-sat{color:#60a5fa}
+.tbl .inc-day{background:#0a1f0a!important}
+.tbl .sell-day{background:#1a1a00!important}
+.tbl tr.total-row td{background:#0f172a;font-weight:700;color:#fbbf24;font-size:13px}
+
+/* Result specific */
+.r-num{font-size:16px;font-weight:800;color:#fbbf24;display:block}
+.r-sub{font-size:10px;color:#64748b}
+.r-inc{font-size:10px;color:#4ade80;display:block}
+.r-stk{font-size:10px;color:#f59e0b;display:block}
+.r-pool{font-size:10px;color:#94a3b8}
+.alert-cell{background:#2d1215!important;border-color:#7f1d1d!important}
+
+/* Buttons */
+.btn{padding:8px 16px;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:.15s}
+.btn-g{background:#22c55e;color:#fff}.btn-g:hover{background:#16a34a}
+.btn-b{background:#3b82f6;color:#fff}.btn-o{background:#f59e0b;color:#000}
+.btn-c{background:#06b6d4;color:#fff}.btn-r{background:#ef4444;color:#fff}
+.btn-sm{padding:5px 12px;font-size:11px}
+.bg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+
+/* Flow */
+.flow{display:grid;grid-template-columns:140px repeat(7,1fr);gap:1px;background:#334155;border-radius:8px;overflow:hidden;margin-top:14px}
+.flow-h{background:#0f172a;padding:8px;font-size:11px;font-weight:700;color:#94a3b8;text-align:center}
+.flow-l{background:#0f172a;padding:8px;font-size:12px;font-weight:600;border-left:3px solid var(--c)}
+.flow-c{background:#1e293b;padding:8px;font-size:12px;text-align:center;min-height:56px}
+.flow-c .fi{font-size:10px;color:#4ade80;font-weight:600}
+.flow-c .fs{font-size:10px;color:#f59e0b}
+.flow-c .fn{font-size:15px;font-weight:800;color:#fbbf24}
+.flow-c .fd{font-size:10px;color:#64748b}
+.flow-c.is-inc{background:#0f2d0f;border-top:2px solid #22c55e}
+.flow-c.is-sell{border-bottom:2px solid #fbbf2440}
+
+/* Condition */
+.cond{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:12px 14px;margin-bottom:8px}
+.cond b{color:#fbbf24}.cond .t{font-weight:700;font-size:13px;color:#f8fafc;margin-bottom:4px}
+.cond .d{font-size:12px;color:#94a3b8;line-height:1.8}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:600}
+.tag-g{background:#22c55e20;color:#4ade80}.tag-y{background:#f59e0b20;color:#fbbf24}
+
+.legend{display:flex;gap:14px;font-size:11px;color:#94a3b8;margin-bottom:10px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+
+details{margin-top:12px}
+details summary{cursor:pointer;font-size:13px;color:#64748b;padding:6px 0}
+details pre{background:#0f172a;padding:14px;border-radius:6px;font-size:11px;color:#94a3b8;line-height:1.9;overflow-x:auto;white-space:pre-wrap;margin-top:8px}
+
+@media print{body{background:#fff;color:#000}.header,.tabs,.bg,.btn{display:none}.card{background:#fff;border:1px solid #ddd}.tbl th{background:#eee;color:#333}.tbl td{color:#333;border-color:#ddd}.r-num{color:#333}.flow-c{background:#fff}}
+@media(max-width:900px){.srow{grid-template-columns:repeat(3,1fr)}.flow,.tbl{display:block;overflow-x:auto}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div><h1>유정란 한정수량 자동설정 시스템</h1><p>두레생협연합회 축수산팀 | 재고+입고 기반 결품방지 한정수량 자동계산</p></div>
+  <div class="date" id="hdate"></div>
+</div>
+
+<div class="wrap">
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('calc')">한정수량 계산</div>
+  <div class="tab" onclick="switchTab('cond')">설정 조건</div>
+  <div class="tab" onclick="switchTab('hist')">계산 이력</div>
+</div>
+
+<!-- ===== 계산 탭 ===== -->
+<div class="tc active" id="tc-calc">
+<div class="srow" id="sumRow"></div>
+
+<div class="card">
+  <h2>1단계: 재고수량 + 입고수량 입력
+    <span><button class="btn btn-o btn-sm" onclick="loadDef()">기본값</button>
+    <button class="btn btn-r btn-sm" onclick="clearAll()">초기화</button></span>
+  </h2>
+  <div class="legend">
+    <span><i style="background:#22c55e"></i>초록 = 입고일 (입고수량 입력)</span>
+    <span><i style="background:#f59e0b"></i>노랑 = 재고수량</span>
+    <span><i style="background:#334155"></i>회색 = 입고 없음</span>
+  </div>
+  <div style="overflow-x:auto">
+    <table class="tbl" id="inputTbl"></table>
+  </div>
+</div>
+
+<div class="bg">
+  <button class="btn btn-g" onclick="calc()" style="font-size:15px;padding:12px 28px">한정수량 자동 계산</button>
+  <button class="btn btn-c" onclick="exportCSV()">CSV 내보내기</button>
+  <button class="btn btn-b" onclick="saveHist()">이력 저장</button>
+  <button class="btn" style="background:#475569;color:#fff" onclick="window.print()">인쇄</button>
+</div>
+
+<div class="card" id="resultCard" style="display:none">
+  <h2>계산 결과: 일자별 한정수량 <span class="tag tag-y" id="rdate"></span></h2>
+  <p style="font-size:12px;color:#94a3b8;margin-bottom:12px">한정수량 = (재고 + 입고) x 요일가중치 x 90% (10% 여유분 확보)</p>
+  <div style="overflow-x:auto"><table class="tbl" id="resultTbl"></table></div>
+
+  <h3 style="font-size:14px;color:#94a3b8;margin-top:18px;margin-bottom:4px">입고/출고 흐름도</h3>
+  <div style="overflow-x:auto"><div class="flow" id="flowChart"></div></div>
+
+  <details>
+    <summary>상세 계산 과정 보기</summary>
+    <pre id="calcLog"></pre>
+  </details>
+</div>
+</div>
+
+<!-- ===== 조건 탭 ===== -->
+<div class="tc" id="tc-cond">
+<div class="card">
+  <h2>산지별 입고일정 및 한정수량 설정 조건</h2>
+  <div class="cond"><div class="t">27156 / 강화유정란(15구) <span class="tag tag-g">주3회: 일, 화, 목</span></div>
+    <div class="d">일 입고 → <b>월, 화</b> 출고 | 화 입고 → <b>수, 목</b> 출고 | 목 입고 → <b>금, 토</b> 출고<br>한정수량 = (재고+입고) 기반 배분, 10% 여유 확보</div></div>
+  <div class="cond"><div class="t">22620 / 달구네유정란(15구) <span class="tag tag-g">주3회: 월, 수, 금</span></div>
+    <div class="d">월 입고 → <b>화, 수</b> 출고 | 수 입고 → <b>목, 금</b> 출고 | 금 입고 → <b>토, 다음주 월</b> 출고<br>한정수량 = (재고+입고) 기반 배분, 10% 여유 확보</div></div>
+  <div class="cond"><div class="t">58687 / 청안마루 유정란(15구) <span class="tag tag-g">주3회: 월, 수, 금</span></div>
+    <div class="d">달구네와 동일 조건</div></div>
+  <div class="cond"><div class="t">59256 / 자유방목 유정란(10구) <span class="tag tag-g">주3회: 월, 수, 금</span></div>
+    <div class="d">달구네와 동일 조건</div></div>
+  <div class="cond"><div class="t">21166 / 원삼유정란(15구) <span class="tag tag-g">주6회: 일~금</span></div>
+    <div class="d">매일 입고 → <b>익일</b> 출고 (금 입고 → 토 출고)<br>한정수량 = (재고+입고) 기반 배분, 10% 여유 확보</div></div>
+  <div class="cond"><div class="t">21492 / 원삼유정란(10구) <span class="tag tag-g">주6회: 일~금</span></div>
+    <div class="d">원삼15구와 동일 조건</div></div>
+  <div class="cond" style="border-color:#fbbf2440"><div class="t" style="color:#fbbf24">공통 주문수량 조건</div>
+    <div class="d"><b>월요일</b> 화~목 대비 <b>+30%</b> (최다) | <b>토요일</b> 화~금 대비 <b>-50%</b> (최소)<br>모든 품목 <b>10% 여유</b> 확보 → 한정수량 = 계산값 x 0.9</div></div>
+</div>
+</div>
+
+<!-- ===== 이력 탭 ===== -->
+<div class="tc" id="tc-hist">
+<div class="card">
+  <h2>계산 이력 <button class="btn btn-r btn-sm" onclick="clearHist()">전체 삭제</button></h2>
+  <div id="histList" style="font-size:13px;color:#64748b">저장된 이력이 없습니다</div>
+</div>
+</div>
+</div>
+
+<script>
+// ===== 데이터 =====
+const P = [
+  {id:'27156',nm:'강화유정란(15구)',sup:'강화유정란농장',
+   inc:[0,2,4], sell:{0:[1,2],2:[3,4],4:[5,6]},
+   dq:{0:288,2:288,4:288}, c:'#22d3ee'},
+  {id:'22620',nm:'달구네유정란(15구)',sup:'달구네',
+   inc:[1,3,5], sell:{1:[2,3],3:[4,5],5:[6,8]},
+   dq:{1:1425,3:930,5:930}, c:'#a78bfa'},
+  {id:'58687',nm:'청안마루유정란(15구)',sup:'청안마루',
+   inc:[1,3,5], sell:{1:[2,3],3:[4,5],5:[6,8]},
+   dq:{1:1000,3:1000,5:1000}, c:'#fb923c'},
+  {id:'59256',nm:'자유방목유정란(10구)',sup:'청안마루',
+   inc:[1,3,5], sell:{1:[2,3],3:[4,5],5:[6,8]},
+   dq:{1:1000,3:1000,5:1000}, c:'#f472b6'},
+  {id:'21166',nm:'원삼유정란(15구)',sup:'원삼양계',
+   inc:[0,1,2,3,4,5], sell:{0:[1],1:[2],2:[3],3:[4],4:[5],5:[6]},
+   dq:{0:700,1:600,2:600,3:650,4:700,5:300}, c:'#4ade80'},
+  {id:'21492',nm:'원삼유정란(10구)',sup:'원삼양계',
+   inc:[0,1,2,3,4,5], sell:{0:[1],1:[2],2:[3],3:[4],4:[5],5:[6]},
+   dq:{0:100,1:50,2:50,3:50,4:50,5:30}, c:'#34d399'}
+];
+const D=['일','월','화','수','목','금','토'];
+const W={0:1.0,1:1.3,2:1.0,3:1.0,4:1.0,5:1.0,6:0.5}; // 요일가중치
+const BUF=0.90;
+
+// ===== 탭 =====
+function switchTab(t){
+  document.querySelectorAll('.tab').forEach((e,i)=>e.classList.toggle('active',['calc','cond','hist'][i]===t));
+  document.querySelectorAll('.tc').forEach((e,i)=>e.classList.toggle('active',['calc','cond','hist'][i]===t));
+}
+
+// ===== 입력 테이블 =====
+function renderInput(){
+  let h='<thead><tr><th style="width:140px">품목</th><th style="width:70px">재고</th>';
+  D.forEach((d,i)=>h+=`<th class="${i===0?'day-sun':i===6?'day-sat':''}">${d}</th>`);
+  h+='<th>입고합계</th></tr></thead><tbody>';
+
+  P.forEach((p,pi)=>{
+    h+=`<tr><td class="lbl" style="border-left:3px solid ${p.c}">${p.nm}<br><span style="font-size:10px;color:#64748b">${p.id} / ${p.sup}</span></td>`;
+    h+=`<td><input class="stk" id="s${pi}" type="number" value="0" placeholder="재고"></td>`;
+    for(let d=0;d<7;d++){
+      const isInc=p.inc.includes(d);
+      h+=`<td class="${isInc?'inc-day':''}"><input id="i${pi}_${d}" type="number" ${isInc?'class="inc"':''} ${!isInc?'disabled style="opacity:.15"':''} placeholder="${isInc?(p.dq[d]||0):'-'}"></td>`;
+    }
+    h+=`<td id="it${pi}" style="color:#4ade80;font-weight:700">-</td></tr>`;
+  });
+  h+='</tbody>';
+  document.getElementById('inputTbl').innerHTML=h;
+}
+
+function loadDef(){
+  P.forEach((p,pi)=>{
+    p.inc.forEach(d=>{document.getElementById(`i${pi}_${d}`).value=p.dq[d]||0});
+    document.getElementById(`s${pi}`).value=0;
+  });
+  updateTotals();
+}
+function clearAll(){
+  P.forEach((p,pi)=>{
+    for(let d=0;d<7;d++){const e=document.getElementById(`i${pi}_${d}`);if(e)e.value=''}
+    document.getElementById(`s${pi}`).value='0';
+  });
+  document.getElementById('resultCard').style.display='none';
+  updateTotals();
+}
+function updateTotals(){
+  P.forEach((p,pi)=>{
+    let t=0;
+    p.inc.forEach(d=>{t+=Number(document.getElementById(`i${pi}_${d}`).value)||p.dq[d]||0});
+    document.getElementById(`it${pi}`).textContent=t.toLocaleString();
+  });
+}
+document.addEventListener('input',updateTotals);
+
+// ===== 핵심 계산: 재고+입고 시뮬레이션 =====
+function calc(){
+  const results=[];
+  let log='';
+
+  P.forEach((p,pi)=>{
+    log+=`\n${'='.repeat(50)}\n${p.nm} (${p.id}) / ${p.sup}\n${'='.repeat(50)}\n`;
+
+    // 입고수량 읽기
+    const inc={};
+    p.inc.forEach(d=>{inc[d]=Number(document.getElementById(`i${pi}_${d}`).value)||p.dq[d]||0});
+    const stock=Number(document.getElementById(`s${pi}`).value)||0;
+
+    log+=`현재 재고: ${stock}\n`;
+    log+=`입고: ${p.inc.map(d=>`${D[d]}(${inc[d]})`).join(', ')}\n`;
+
+    // 모든 출고일 목록
+    const allSellDays=[];
+    Object.values(p.sell).forEach(ds=>ds.forEach(d=>{const ad=d%7;if(!allSellDays.includes(ad))allSellDays.push(ad)}));
+    allSellDays.sort((a,b)=>a-b);
+
+    // ---- 시뮬레이션: 일요일(0)부터 토요일(6)까지 ----
+    // 재고를 추적하며 매일 입고 추가 → 출고일에 한정수량 설정
+    let curStock=stock;
+    const limit=[0,0,0,0,0,0,0];
+    const dayInfo=[]; // 각 날짜별 상세 정보
+
+    for(let d=0;d<7;d++){
+      const info={day:d,incoming:0,stockBefore:curStock,pool:0,limit:0,sellDays:[],weight:0,totalWeight:0};
+
+      // 입고 추가
+      if(p.inc.includes(d)){
+        info.incoming=inc[d]||0;
+        curStock+=info.incoming;
+        log+=`\n[${D[d]}] 입고 +${info.incoming} → 보유: ${curStock}\n`;
+      }
+
+      info.pool=curStock;
+
+      // 출고일인지 확인
+      if(allSellDays.includes(d)){
+        // 이 시점부터 다음 입고일까지의 남은 출고일 찾기
+        const remainSellDays=[];
+        let nextInc=-1;
+
+        // 다음 입고일 찾기 (오늘 이후)
+        for(let look=1;look<=7;look++){
+          const checkDay=(d+look)%7;
+          if(p.inc.includes(checkDay)){nextInc=checkDay;break}
+        }
+
+        // 오늘부터 다음 입고일 직전까지의 출고일
+        if(nextInc===-1){
+          // 입고일이 없는 경우 (이론상 없음)
+          remainSellDays.push(d);
+        }else{
+          for(let look=0;look<7;look++){
+            const checkDay=(d+look)%7;
+            if(look>0 && p.inc.includes(checkDay))break; // 다음 입고일 만나면 중단
+            if(allSellDays.includes(checkDay))remainSellDays.push(checkDay);
+          }
+        }
+
+        info.sellDays=remainSellDays;
+        const weights=remainSellDays.map(sd=>W[sd]);
+        info.totalWeight=weights.reduce((a,b)=>a+b,0);
+        info.weight=W[d];
+
+        // 배분: 현재 보유량에서 가중치 비율로 오늘 몫 계산
+        const ratio=info.weight/info.totalWeight;
+        const allocation=curStock*ratio;
+        info.limit=Math.floor(allocation*BUF);
+        limit[d]=info.limit;
+
+        // 출고 차감 (여유분 포함한 전체 배분량 차감)
+        curStock-=allocation;
+        if(curStock<0)curStock=0;
+
+        log+=`  [${D[d]}] 출고일 | 보유${info.pool} x (${info.weight}/${info.totalWeight.toFixed(1)}) x ${BUF} = ${info.limit}\n`;
+        log+=`         남은출고일: ${remainSellDays.map(sd=>D[sd]+'('+W[sd]+')').join(',')} | 잔여: ${Math.round(curStock)}\n`;
+      }else{
+        if(!p.inc.includes(d)){
+          log+=`  [${D[d]}] 입고/출고 없음\n`;
+        }
+      }
+      dayInfo.push(info);
+    }
+
+    const weekTotal=limit.reduce((a,b)=>a+b,0);
+    const incTotal=Object.values(inc).reduce((a,b)=>a+b,0);
+
+    results.push({p,inc,stock,limit,weekTotal,incTotal,dayInfo});
+    log+=`\n  >> 주간 한정수량: ${limit.map((v,i)=>D[i]+':'+v).join(' | ')} = 합계 ${weekTotal}\n`;
+    log+=`  >> 재고(${stock}) + 입고(${incTotal}) = ${stock+incTotal} | 한정합계 ${weekTotal} | 여유 ${stock+incTotal-weekTotal}\n`;
+  });
+
+  renderResult(results,log);
+}
+
+// ===== 결과 렌더링 =====
+function renderResult(R,log){
+  document.getElementById('resultCard').style.display='block';
+  document.getElementById('rdate').textContent=new Date().toLocaleDateString('ko-KR')+' 계산';
+  document.getElementById('calcLog').textContent=log;
+
+  // 요약
+  const tInc=R.reduce((s,r)=>s+r.incTotal,0);
+  const tLim=R.reduce((s,r)=>s+r.weekTotal,0);
+  const tStk=R.reduce((s,r)=>s+r.stock,0);
+  const tPool=tStk+tInc;
+  const spare=tPool-tLim;
+  document.getElementById('sumRow').innerHTML=`
+    <div class="sc b"><div class="n">${R.length}</div><div class="l">관리 품목</div></div>
+    <div class="sc"><div class="n" style="color:#f59e0b">${tStk.toLocaleString()}</div><div class="l">현재 재고</div></div>
+    <div class="sc g"><div class="n">${tInc.toLocaleString()}</div><div class="l">주간 입고</div></div>
+    <div class="sc b"><div class="n">${tPool.toLocaleString()}</div><div class="l">총 가용량 (재고+입고)</div></div>
+    <div class="sc"><div class="n">${tLim.toLocaleString()}</div><div class="l">주간 한정수량</div></div>
+    <div class="sc ${spare>=0?'g':'r'}"><div class="n">${spare>=0?spare.toLocaleString():'부족 '+Math.abs(spare)}</div><div class="l">여유분 (10%)</div></div>`;
+
+  // 결과 테이블
+  let h='<thead><tr><th>품목</th><th>재고</th>';
+  D.forEach((d,i)=>h+=`<th class="${i===0?'day-sun':i===6?'day-sat':''}">${d}</th>`);
+  h+='<th>합계</th></tr></thead><tbody>';
+
+  R.forEach(r=>{
+    h+=`<tr><td class="lbl" style="border-left:3px solid ${r.p.c}">${r.p.nm}<br><span style="font-size:10px;color:#64748b">${r.p.id}</span></td>`;
+    h+=`<td><span class="r-stk">${r.stock.toLocaleString()}</span></td>`;
+    for(let d=0;d<7;d++){
+      const v=r.limit[d];
+      const isInc=r.p.inc.includes(d);
+      const incQ=r.inc[d]||0;
+      const di=r.dayInfo[d];
+      const cls=v===0&&!isInc?'':isInc?'inc-day':'sell-day';
+      h+=`<td class="${cls}">`;
+      if(isInc)h+=`<span class="r-inc">+${incQ.toLocaleString()} 입고</span>`;
+      if(v>0){
+        h+=`<span class="r-num">${v.toLocaleString()}</span>`;
+        h+=`<span class="r-sub">한정수량</span>`;
+      }else if(!isInc){
+        h+=`<span style="color:#334155">-</span>`;
+      }
+      h+=`</td>`;
+    }
+    h+=`<td style="font-weight:700;color:#60a5fa;font-size:14px">${r.weekTotal.toLocaleString()}</td></tr>`;
+  });
+
+  // 합계 행
+  const dayT=[0,0,0,0,0,0,0];
+  R.forEach(r=>r.limit.forEach((v,i)=>dayT[i]+=v));
+  h+=`<tr class="total-row"><td class="lbl" style="font-weight:800">일자별 합계</td><td>${tStk.toLocaleString()}</td>`;
+  dayT.forEach(t=>h+=`<td>${t.toLocaleString()}</td>`);
+  h+=`<td style="color:#60a5fa;font-size:15px">${dayT.reduce((a,b)=>a+b,0).toLocaleString()}</td></tr>`;
+  h+='</tbody>';
+  document.getElementById('resultTbl').innerHTML=h;
+
+  // 흐름도
+  let f='<div class="flow-h"></div>';
+  D.forEach((d,i)=>f+=`<div class="flow-h" style="${i===0?'color:#f87171':i===6?'color:#60a5fa':''}">${d}</div>`);
+
+  R.forEach(r=>{
+    f+=`<div class="flow-l" style="--c:${r.p.c}">${r.p.nm}</div>`;
+    for(let d=0;d<7;d++){
+      const isInc=r.p.inc.includes(d);
+      const isSell=r.limit[d]>0;
+      const incQ=r.inc[d]||0;
+      const di=r.dayInfo[d];
+      // 어떤 입고의 출고분인지
+      let fromInc=null;
+      Object.keys(r.p.sell).forEach(k=>{
+        if(r.p.sell[k].map(x=>x%7).includes(d))fromInc=Number(k);
+      });
+      f+=`<div class="flow-c ${isInc?'is-inc':''} ${isSell?'is-sell':''}">`;
+      if(isInc)f+=`<div class="fi">입고 ${incQ.toLocaleString()}</div>`;
+      if(r.stock>0&&d===0)f+=`<div class="fs">재고 ${r.stock}</div>`;
+      if(isSell){
+        f+=`<div class="fn">${r.limit[d].toLocaleString()}</div>`;
+        if(fromInc!==null)f+=`<div class="fd">${D[fromInc]}입고분</div>`;
+      }else if(!isInc){f+=`<div style="color:#1e3050">-</div>`}
+      f+=`</div>`;
+    }
+  });
+  document.getElementById('flowChart').innerHTML=f;
+
+  window._R=R;
+  document.getElementById('resultCard').scrollIntoView({behavior:'smooth'});
+}
+
+// ===== CSV =====
+function exportCSV(){
+  if(!window._R)return alert('먼저 계산을 실행하세요.');
+  const R=window._R;
+  let csv='\uFEFF품목코드,품목명,산지,재고,'+D.join(',')+',주합계\n';
+  R.forEach(r=>{csv+=`${r.p.id},${r.p.nm},${r.p.sup},${r.stock},${r.limit.join(',')},${r.weekTotal}\n`});
+  const dt=[0,0,0,0,0,0,0];R.forEach(r=>r.limit.forEach((v,i)=>dt[i]+=v));
+  const tStk=R.reduce((s,r)=>s+r.stock,0);
+  csv+=`,,합계,${tStk},${dt.join(',')},${dt.reduce((a,b)=>a+b,0)}\n`;
+  const b=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);
+  a.download=`유정란_한정수량_${new Date().toISOString().split('T')[0]}.csv`;a.click();
+}
+
+// ===== 이력 =====
+function saveHist(){
+  if(!window._R)return alert('먼저 계산을 실행하세요.');
+  const h=JSON.parse(localStorage.getItem('eH')||'[]');
+  h.unshift({dt:new Date().toLocaleString('ko-KR'),data:window._R.map(r=>({id:r.p.id,nm:r.p.nm,stock:r.stock,limit:r.limit,wk:r.weekTotal,inc:r.incTotal}))});
+  if(h.length>30)h.length=30;
+  localStorage.setItem('eH',JSON.stringify(h));
+  alert('저장 완료!');renderHist();
+}
+function renderHist(){
+  const h=JSON.parse(localStorage.getItem('eH')||'[]');
+  if(!h.length){document.getElementById('histList').innerHTML='저장된 이력이 없습니다';return}
+  document.getElementById('histList').innerHTML=h.map(e=>`
+    <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:12px;margin-bottom:8px">
+      <b style="color:#f8fafc">${e.dt}</b>
+      <table class="tbl" style="margin-top:8px"><thead><tr><th>품목</th><th>재고</th>${D.map(d=>`<th>${d}</th>`).join('')}<th>합계</th></tr></thead>
+      <tbody>${e.data.map(r=>`<tr><td class="lbl">${r.nm}</td><td style="color:#f59e0b">${r.stock}</td>${r.limit.map(v=>`<td style="color:#fbbf24;font-weight:700">${v||'-'}</td>`).join('')}<td style="color:#60a5fa;font-weight:700">${r.wk}</td></tr>`).join('')}</tbody></table>
+    </div>`).join('');
+}
+function clearHist(){if(confirm('전체 삭제?')){localStorage.removeItem('eH');renderHist()}}
+
+// ===== 초기화 =====
+document.getElementById('hdate').textContent=new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+renderInput();renderHist();
+</script>
+</body>
+</html>
