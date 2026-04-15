@@ -396,7 +396,7 @@ function clearAll(){
 function updateTotals(){
   P.forEach((p,pi)=>{
     let t=0;
-    p.inc.forEach(d=>{t+=Number(document.getElementById(`i${pi}_${d}`).value)||0});
+    p.inc.forEach(d=>{const el=document.getElementById(`i${pi}_${d}`);if(el&&el.value!=='')t+=Number(el.value)});
     document.getElementById(`it${pi}`).textContent=t?t.toLocaleString():'-';
   });
 }
@@ -420,7 +420,8 @@ function calc(){
     // 입고수량 + 입고일별 재고 읽기
     const inc={}, stocks={};
     p.inc.forEach(d=>{
-      inc[d]=Number(document.getElementById(`i${pi}_${d}`).value)||p.dq[d]||0;
+      const v=document.getElementById(`i${pi}_${d}`).value;
+      inc[d]=v!==''?Number(v):0;
       stocks[d]=Number(document.getElementById(`sk${pi}_${d}`).value)||0;
     });
 
