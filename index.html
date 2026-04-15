@@ -108,14 +108,41 @@ details pre{background:#0f172a;padding:14px;border-radius:6px;font-size:11px;col
 <div class="tc active" id="tc-calc">
 <div class="srow" id="sumRow"></div>
 
+<!-- 검색/필터 -->
+<div class="card" style="padding:12px 18px">
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <div style="font-size:13px;font-weight:700;color:#94a3b8;margin-right:4px">필터:</div>
+    <div class="fg" style="margin:0;min-width:140px">
+      <select id="filterSup" onchange="applyFilter()" style="padding:7px 10px">
+        <option value="">전체 산지</option>
+        <option value="강화유정란농장">강화유정란농장</option>
+        <option value="달구네">달구네</option>
+        <option value="청안마루">청안마루</option>
+        <option value="원삼양계">원삼양계</option>
+      </select>
+    </div>
+    <div class="fg" style="margin:0;min-width:160px">
+      <select id="filterItem" onchange="applyFilter()" style="padding:7px 10px">
+        <option value="">전체 품목</option>
+      </select>
+    </div>
+    <div class="fg" style="margin:0;min-width:180px">
+      <input id="filterSearch" oninput="applyFilter()" placeholder="품목명/코드 검색..." style="padding:7px 10px">
+    </div>
+    <button class="btn btn-sm" style="background:#475569;color:#fff" onclick="document.getElementById('filterSup').value='';document.getElementById('filterItem').value='';document.getElementById('filterSearch').value='';applyFilter()">초기화</button>
+  </div>
+</div>
+
 <div class="card">
-  <h2>1단계: 재고수량 + 입고수량 입력
-    <span><button class="btn btn-o btn-sm" onclick="loadDef()">기본값</button>
-    <button class="btn btn-r btn-sm" onclick="clearAll()">초기화</button></span>
+  <h2>재고수량 + 입고수량 입력
+    <span>
+      <span style="font-size:11px;color:#94a3b8;margin-right:8px">각 입고일 시점의 재고를 입력하세요</span>
+      <button class="btn btn-o btn-sm" onclick="loadDef()">기본값</button>
+      <button class="btn btn-r btn-sm" onclick="clearAll()">초기화</button></span>
   </h2>
   <div class="legend">
-    <span><i style="background:#22c55e"></i>초록 = 입고일 (입고수량 입력)</span>
-    <span><i style="background:#f59e0b"></i>노랑 = 재고수량</span>
+    <span><i style="background:#f59e0b"></i>노랑 = 입고일 시점 재고</span>
+    <span><i style="background:#22c55e"></i>초록 = 입고수량</span>
     <span><i style="background:#334155"></i>회색 = 입고 없음</span>
   </div>
   <div style="overflow-x:auto">
@@ -207,20 +234,46 @@ function switchTab(t){
   document.querySelectorAll('.tc').forEach((e,i)=>e.classList.toggle('active',['calc','cond','hist'][i]===t));
 }
 
-// ===== 입력 테이블 =====
+// ===== 필터 =====
+function initFilter(){
+  const sel=document.getElementById('filterItem');
+  sel.innerHTML='<option value="">전체 품목</option>';
+  P.forEach(p=>{sel.innerHTML+=`<option value="${p.id}">${p.nm}</option>`});
+}
+function applyFilter(){
+  const sup=document.getElementById('filterSup').value;
+  const item=document.getElementById('filterItem').value;
+  const search=document.getElementById('filterSearch').value.toLowerCase();
+  P.forEach((p,pi)=>{
+    const row=document.getElementById('prow_'+pi);
+    if(!row)return;
+    let show=true;
+    if(sup && p.sup!==sup) show=false;
+    if(item && p.id!==item) show=false;
+    if(search && !p.nm.toLowerCase().includes(search) && !p.id.includes(search) && !p.sup.toLowerCase().includes(search)) show=false;
+    row.style.display=show?'':'none';
+  });
+}
+
+// ===== 입력 테이블 (요일별 재고+입고) =====
 function renderInput(){
-  let h='<thead><tr><th style="width:140px">품목</th><th style="width:70px">재고</th>';
-  D.forEach((d,i)=>h+=`<th class="${i===0?'day-sun':i===6?'day-sat':''}">${d}</th>`);
-  h+='<th>입고합계</th></tr></thead><tbody>';
+  // 헤더: 품목 | 일(재고/입고) | 월(재고/입고) | ... | 토(재고/입고) | 합계
+  let h='<thead><tr><th rowspan="2" style="width:130px">품목</th>';
+  D.forEach((d,i)=>h+=`<th colspan="2" class="${i===0?'day-sun':i===6?'day-sat':''}" style="text-align:center">${d}</th>`);
+  h+='<th rowspan="2">입고합계</th></tr><tr>';
+  D.forEach(()=>h+='<th style="font-size:10px;color:#f59e0b;text-align:center">재고</th><th style="font-size:10px;color:#4ade80;text-align:center">입고</th>');
+  h+='</tr></thead><tbody>';
 
   P.forEach((p,pi)=>{
-    h+=`<tr><td class="lbl" style="border-left:3px solid ${p.c}">${p.nm}<br><span style="font-size:10px;color:#64748b">${p.id} / ${p.sup}</span></td>`;
-    h+=`<td><input class="stk" id="s${pi}" type="number" value="0" placeholder="재고"></td>`;
+    h+=`<tr id="prow_${pi}"><td class="lbl" style="border-left:3px solid ${p.c}">${p.nm}<br><span style="font-size:10px;color:#64748b">${p.id} / ${p.sup}</span></td>`;
     for(let d=0;d<7;d++){
       const isInc=p.inc.includes(d);
-      h+=`<td class="${isInc?'inc-day':''}"><input id="i${pi}_${d}" type="number" ${isInc?'class="inc"':''} ${!isInc?'disabled style="opacity:.15"':''} placeholder="${isInc?(p.dq[d]||0):'-'}"></td>`;
+      // 재고 칸: 입고일에만 활성
+      h+=`<td class="${isInc?'inc-day':''}"><input id="sk${pi}_${d}" type="number" ${isInc?'class="stk"':'disabled style="opacity:.1"'} placeholder="${isInc?'재고':''}" style="width:56px;font-size:11px;${isInc?'':''}"></td>`;
+      // 입고 칸: 입고일에만 활성
+      h+=`<td class="${isInc?'inc-day':''}"><input id="i${pi}_${d}" type="number" ${isInc?'class="inc"':'disabled style="opacity:.1"'} placeholder="${isInc?(p.dq[d]||0):''}" style="width:56px;font-size:11px"></td>`;
     }
-    h+=`<td id="it${pi}" style="color:#4ade80;font-weight:700">-</td></tr>`;
+    h+=`<td id="it${pi}" style="color:#4ade80;font-weight:700;text-align:center">-</td></tr>`;
   });
   h+='</tbody>';
   document.getElementById('inputTbl').innerHTML=h;
@@ -228,15 +281,19 @@ function renderInput(){
 
 function loadDef(){
   P.forEach((p,pi)=>{
-    p.inc.forEach(d=>{document.getElementById(`i${pi}_${d}`).value=p.dq[d]||0});
-    document.getElementById(`s${pi}`).value=0;
+    p.inc.forEach(d=>{
+      document.getElementById(`i${pi}_${d}`).value=p.dq[d]||0;
+      document.getElementById(`sk${pi}_${d}`).value=0;
+    });
   });
   updateTotals();
 }
 function clearAll(){
   P.forEach((p,pi)=>{
-    for(let d=0;d<7;d++){const e=document.getElementById(`i${pi}_${d}`);if(e)e.value=''}
-    document.getElementById(`s${pi}`).value='0';
+    for(let d=0;d<7;d++){
+      const e=document.getElementById(`i${pi}_${d}`);if(e)e.value='';
+      const s=document.getElementById(`sk${pi}_${d}`);if(s)s.value='';
+    }
   });
   document.getElementById('resultCard').style.display='none';
   updateTotals();
@@ -244,106 +301,92 @@ function clearAll(){
 function updateTotals(){
   P.forEach((p,pi)=>{
     let t=0;
-    p.inc.forEach(d=>{t+=Number(document.getElementById(`i${pi}_${d}`).value)||p.dq[d]||0});
-    document.getElementById(`it${pi}`).textContent=t.toLocaleString();
+    p.inc.forEach(d=>{t+=Number(document.getElementById(`i${pi}_${d}`).value)||0});
+    document.getElementById(`it${pi}`).textContent=t?t.toLocaleString():'-';
   });
 }
 document.addEventListener('input',updateTotals);
 
-// ===== 핵심 계산: 재고+입고 시뮬레이션 =====
+// ===== 핵심 계산: 입고일별 재고+입고 시뮬레이션 =====
 function calc(){
   const results=[];
   let log='';
 
-  P.forEach((p,pi)=>{
+  // 필터된 품목만 계산
+  const visibleP=P.filter((p,pi)=>{
+    const row=document.getElementById('prow_'+pi);
+    return !row||row.style.display!=='none';
+  });
+
+  visibleP.forEach(p=>{
+    const pi=P.indexOf(p);
     log+=`\n${'='.repeat(50)}\n${p.nm} (${p.id}) / ${p.sup}\n${'='.repeat(50)}\n`;
 
-    // 입고수량 읽기
-    const inc={};
-    p.inc.forEach(d=>{inc[d]=Number(document.getElementById(`i${pi}_${d}`).value)||p.dq[d]||0});
-    const stock=Number(document.getElementById(`s${pi}`).value)||0;
+    // 입고수량 + 입고일별 재고 읽기
+    const inc={}, stocks={};
+    p.inc.forEach(d=>{
+      inc[d]=Number(document.getElementById(`i${pi}_${d}`).value)||p.dq[d]||0;
+      stocks[d]=Number(document.getElementById(`sk${pi}_${d}`).value)||0;
+    });
 
-    log+=`현재 재고: ${stock}\n`;
-    log+=`입고: ${p.inc.map(d=>`${D[d]}(${inc[d]})`).join(', ')}\n`;
+    log+=`입고일별 [재고+입고]:\n`;
+    p.inc.forEach(d=>{
+      log+=`  ${D[d]}: 재고 ${stocks[d]} + 입고 ${inc[d]} = ${stocks[d]+inc[d]}\n`;
+    });
 
     // 모든 출고일 목록
     const allSellDays=[];
     Object.values(p.sell).forEach(ds=>ds.forEach(d=>{const ad=d%7;if(!allSellDays.includes(ad))allSellDays.push(ad)}));
     allSellDays.sort((a,b)=>a-b);
 
-    // ---- 시뮬레이션: 일요일(0)부터 토요일(6)까지 ----
-    // 재고를 추적하며 매일 입고 추가 → 출고일에 한정수량 설정
-    let curStock=stock;
+    // ---- 각 입고일별로 독립 계산 ----
+    // 각 입고의 가용량(재고+입고)을 해당 출고일에 가중치로 배분
     const limit=[0,0,0,0,0,0,0];
-    const dayInfo=[]; // 각 날짜별 상세 정보
+    const dayInfo=[];
+    const batchInfo=[]; // 입고일별 배치 정보
 
-    for(let d=0;d<7;d++){
-      const info={day:d,incoming:0,stockBefore:curStock,pool:0,limit:0,sellDays:[],weight:0,totalWeight:0};
+    // 초기화
+    for(let d=0;d<7;d++) dayInfo.push({day:d,incoming:0,stock:0,pool:0,limit:0,batches:[]});
 
-      // 입고 추가
-      if(p.inc.includes(d)){
-        info.incoming=inc[d]||0;
-        curStock+=info.incoming;
-        log+=`\n[${D[d]}] 입고 +${info.incoming} → 보유: ${curStock}\n`;
-      }
+    Object.keys(p.sell).forEach(incDayStr=>{
+      const incDay=Number(incDayStr);
+      const sellDays=p.sell[incDay].map(sd=>sd%7);
+      const batchStock=stocks[incDay]||0;
+      const batchInc=inc[incDay]||0;
+      const pool=batchStock+batchInc;
 
-      info.pool=curStock;
+      if(pool===0) return;
 
-      // 출고일인지 확인
-      if(allSellDays.includes(d)){
-        // 이 시점부터 다음 입고일까지의 남은 출고일 찾기
-        const remainSellDays=[];
-        let nextInc=-1;
+      // 출고일별 가중치
+      const weights=sellDays.map(sd=>W[sd]);
+      const totalWeight=weights.reduce((a,b)=>a+b,0);
 
-        // 다음 입고일 찾기 (오늘 이후)
-        for(let look=1;look<=7;look++){
-          const checkDay=(d+look)%7;
-          if(p.inc.includes(checkDay)){nextInc=checkDay;break}
-        }
+      log+=`\n  [${D[incDay]}입고] 재고${batchStock}+입고${batchInc}=${pool} → `;
 
-        // 오늘부터 다음 입고일 직전까지의 출고일
-        if(nextInc===-1){
-          // 입고일이 없는 경우 (이론상 없음)
-          remainSellDays.push(d);
-        }else{
-          for(let look=0;look<7;look++){
-            const checkDay=(d+look)%7;
-            if(look>0 && p.inc.includes(checkDay))break; // 다음 입고일 만나면 중단
-            if(allSellDays.includes(checkDay))remainSellDays.push(checkDay);
-          }
-        }
+      sellDays.forEach((sd,idx)=>{
+        const ratio=weights[idx]/totalWeight;
+        const allocated=Math.floor(pool*ratio*BUF);
+        limit[sd]+=allocated;
+        dayInfo[sd].batches.push({from:incDay,stock:batchStock,inc:batchInc,pool,allocated});
+        log+=`${D[sd]}(${weights[idx]}/${totalWeight.toFixed(1)}x${BUF}=${allocated}) `;
+      });
 
-        info.sellDays=remainSellDays;
-        const weights=remainSellDays.map(sd=>W[sd]);
-        info.totalWeight=weights.reduce((a,b)=>a+b,0);
-        info.weight=W[d];
+      batchInfo.push({incDay,stock:batchStock,inc:batchInc,pool,sellDays});
+      dayInfo[incDay].incoming=batchInc;
+      dayInfo[incDay].stock=batchStock;
+      dayInfo[incDay].pool=pool;
+    });
 
-        // 배분: 현재 보유량에서 가중치 비율로 오늘 몫 계산
-        const ratio=info.weight/info.totalWeight;
-        const allocation=curStock*ratio;
-        info.limit=Math.floor(allocation*BUF);
-        limit[d]=info.limit;
-
-        // 출고 차감 (여유분 포함한 전체 배분량 차감)
-        curStock-=allocation;
-        if(curStock<0)curStock=0;
-
-        log+=`  [${D[d]}] 출고일 | 보유${info.pool} x (${info.weight}/${info.totalWeight.toFixed(1)}) x ${BUF} = ${info.limit}\n`;
-        log+=`         남은출고일: ${remainSellDays.map(sd=>D[sd]+'('+W[sd]+')').join(',')} | 잔여: ${Math.round(curStock)}\n`;
-      }else{
-        if(!p.inc.includes(d)){
-          log+=`  [${D[d]}] 입고/출고 없음\n`;
-        }
-      }
-      dayInfo.push(info);
-    }
+    // dayInfo에 limit 반영
+    for(let d=0;d<7;d++) dayInfo[d].limit=limit[d];
 
     const weekTotal=limit.reduce((a,b)=>a+b,0);
     const incTotal=Object.values(inc).reduce((a,b)=>a+b,0);
+    const stockTotal=Object.values(stocks).reduce((a,b)=>a+b,0);
 
-    results.push({p,inc,stock,limit,weekTotal,incTotal,dayInfo});
-    log+=`\n  >> 주간 한정수량: ${limit.map((v,i)=>D[i]+':'+v).join(' | ')} = 합계 ${weekTotal}\n`;
-    log+=`  >> 재고(${stock}) + 입고(${incTotal}) = ${stock+incTotal} | 한정합계 ${weekTotal} | 여유 ${stock+incTotal-weekTotal}\n`;
+    results.push({p,inc,stocks,limit,weekTotal,incTotal,stockTotal,dayInfo,batchInfo});
+    log+=`\n\n  >> 주간 한정수량: ${limit.map((v,i)=>D[i]+':'+v).join(' | ')} = 합계 ${weekTotal}`;
+    log+=`\n  >> 총재고(${stockTotal}) + 총입고(${incTotal}) = ${stockTotal+incTotal} | 한정합계 ${weekTotal} | 여유 ${stockTotal+incTotal-weekTotal}\n`;
   });
 
   renderResult(results,log);
@@ -358,33 +401,36 @@ function renderResult(R,log){
   // 요약
   const tInc=R.reduce((s,r)=>s+r.incTotal,0);
   const tLim=R.reduce((s,r)=>s+r.weekTotal,0);
-  const tStk=R.reduce((s,r)=>s+r.stock,0);
+  const tStk=R.reduce((s,r)=>s+r.stockTotal,0);
   const tPool=tStk+tInc;
   const spare=tPool-tLim;
   document.getElementById('sumRow').innerHTML=`
     <div class="sc b"><div class="n">${R.length}</div><div class="l">관리 품목</div></div>
-    <div class="sc"><div class="n" style="color:#f59e0b">${tStk.toLocaleString()}</div><div class="l">현재 재고</div></div>
+    <div class="sc"><div class="n" style="color:#f59e0b">${tStk.toLocaleString()}</div><div class="l">재고 합계</div></div>
     <div class="sc g"><div class="n">${tInc.toLocaleString()}</div><div class="l">주간 입고</div></div>
     <div class="sc b"><div class="n">${tPool.toLocaleString()}</div><div class="l">총 가용량 (재고+입고)</div></div>
     <div class="sc"><div class="n">${tLim.toLocaleString()}</div><div class="l">주간 한정수량</div></div>
     <div class="sc ${spare>=0?'g':'r'}"><div class="n">${spare>=0?spare.toLocaleString():'부족 '+Math.abs(spare)}</div><div class="l">여유분 (10%)</div></div>`;
 
   // 결과 테이블
-  let h='<thead><tr><th>품목</th><th>재고</th>';
+  let h='<thead><tr><th>품목</th>';
   D.forEach((d,i)=>h+=`<th class="${i===0?'day-sun':i===6?'day-sat':''}">${d}</th>`);
   h+='<th>합계</th></tr></thead><tbody>';
 
   R.forEach(r=>{
     h+=`<tr><td class="lbl" style="border-left:3px solid ${r.p.c}">${r.p.nm}<br><span style="font-size:10px;color:#64748b">${r.p.id}</span></td>`;
-    h+=`<td><span class="r-stk">${r.stock.toLocaleString()}</span></td>`;
     for(let d=0;d<7;d++){
       const v=r.limit[d];
       const isInc=r.p.inc.includes(d);
       const incQ=r.inc[d]||0;
-      const di=r.dayInfo[d];
+      const stkQ=r.stocks[d]||0;
       const cls=v===0&&!isInc?'':isInc?'inc-day':'sell-day';
       h+=`<td class="${cls}">`;
-      if(isInc)h+=`<span class="r-inc">+${incQ.toLocaleString()} 입고</span>`;
+      if(isInc){
+        h+=`<span class="r-stk">재고 ${stkQ.toLocaleString()}</span>`;
+        h+=`<span class="r-inc">+입고 ${incQ.toLocaleString()}</span>`;
+        h+=`<span class="r-pool">= ${(stkQ+incQ).toLocaleString()}</span>`;
+      }
       if(v>0){
         h+=`<span class="r-num">${v.toLocaleString()}</span>`;
         h+=`<span class="r-sub">한정수량</span>`;
@@ -399,7 +445,7 @@ function renderResult(R,log){
   // 합계 행
   const dayT=[0,0,0,0,0,0,0];
   R.forEach(r=>r.limit.forEach((v,i)=>dayT[i]+=v));
-  h+=`<tr class="total-row"><td class="lbl" style="font-weight:800">일자별 합계</td><td>${tStk.toLocaleString()}</td>`;
+  h+=`<tr class="total-row"><td class="lbl" style="font-weight:800">일자별 합계</td>`;
   dayT.forEach(t=>h+=`<td>${t.toLocaleString()}</td>`);
   h+=`<td style="color:#60a5fa;font-size:15px">${dayT.reduce((a,b)=>a+b,0).toLocaleString()}</td></tr>`;
   h+='</tbody>';
@@ -415,18 +461,19 @@ function renderResult(R,log){
       const isInc=r.p.inc.includes(d);
       const isSell=r.limit[d]>0;
       const incQ=r.inc[d]||0;
-      const di=r.dayInfo[d];
-      // 어떤 입고의 출고분인지
+      const stkQ=r.stocks[d]||0;
       let fromInc=null;
       Object.keys(r.p.sell).forEach(k=>{
         if(r.p.sell[k].map(x=>x%7).includes(d))fromInc=Number(k);
       });
       f+=`<div class="flow-c ${isInc?'is-inc':''} ${isSell?'is-sell':''}">`;
-      if(isInc)f+=`<div class="fi">입고 ${incQ.toLocaleString()}</div>`;
-      if(r.stock>0&&d===0)f+=`<div class="fs">재고 ${r.stock}</div>`;
+      if(isInc){
+        f+=`<div class="fs">재고 ${stkQ.toLocaleString()}</div>`;
+        f+=`<div class="fi">+입고 ${incQ.toLocaleString()}</div>`;
+      }
       if(isSell){
         f+=`<div class="fn">${r.limit[d].toLocaleString()}</div>`;
-        if(fromInc!==null)f+=`<div class="fd">${D[fromInc]}입고분</div>`;
+        if(fromInc!==null)f+=`<div class="fd">${D[fromInc]}분 (${(r.stocks[fromInc]||0)+(r.inc[fromInc]||0)})</div>`;
       }else if(!isInc){f+=`<div style="color:#1e3050">-</div>`}
       f+=`</div>`;
     }
@@ -441,11 +488,11 @@ function renderResult(R,log){
 function exportCSV(){
   if(!window._R)return alert('먼저 계산을 실행하세요.');
   const R=window._R;
-  let csv='\uFEFF품목코드,품목명,산지,재고,'+D.join(',')+',주합계\n';
-  R.forEach(r=>{csv+=`${r.p.id},${r.p.nm},${r.p.sup},${r.stock},${r.limit.join(',')},${r.weekTotal}\n`});
+  let csv='\uFEFF품목코드,품목명,산지,총재고,총입고,'+D.map(d=>d+'한정').join(',')+',주합계\n';
+  R.forEach(r=>{csv+=`${r.p.id},${r.p.nm},${r.p.sup},${r.stockTotal},${r.incTotal},${r.limit.join(',')},${r.weekTotal}\n`});
   const dt=[0,0,0,0,0,0,0];R.forEach(r=>r.limit.forEach((v,i)=>dt[i]+=v));
-  const tStk=R.reduce((s,r)=>s+r.stock,0);
-  csv+=`,,합계,${tStk},${dt.join(',')},${dt.reduce((a,b)=>a+b,0)}\n`;
+  const tStk=R.reduce((s,r)=>s+r.stockTotal,0);
+  csv+=`,,합계,${tStk},${R.reduce((s,r)=>s+r.incTotal,0)},${dt.join(',')},${dt.reduce((a,b)=>a+b,0)}\n`;
   const b=new Blob([csv],{type:'text/csv;charset=utf-8'});
   const a=document.createElement('a');a.href=URL.createObjectURL(b);
   a.download=`유정란_한정수량_${new Date().toISOString().split('T')[0]}.csv`;a.click();
@@ -455,7 +502,7 @@ function exportCSV(){
 function saveHist(){
   if(!window._R)return alert('먼저 계산을 실행하세요.');
   const h=JSON.parse(localStorage.getItem('eH')||'[]');
-  h.unshift({dt:new Date().toLocaleString('ko-KR'),data:window._R.map(r=>({id:r.p.id,nm:r.p.nm,stock:r.stock,limit:r.limit,wk:r.weekTotal,inc:r.incTotal}))});
+  h.unshift({dt:new Date().toLocaleString('ko-KR'),data:window._R.map(r=>({id:r.p.id,nm:r.p.nm,stock:r.stockTotal,limit:r.limit,wk:r.weekTotal,inc:r.incTotal}))});
   if(h.length>30)h.length=30;
   localStorage.setItem('eH',JSON.stringify(h));
   alert('저장 완료!');renderHist();
@@ -474,7 +521,7 @@ function clearHist(){if(confirm('전체 삭제?')){localStorage.removeItem('eH')
 
 // ===== 초기화 =====
 document.getElementById('hdate').textContent=new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
-renderInput();renderHist();
+renderInput();initFilter();renderHist();
 </script>
 </body>
 </html>
