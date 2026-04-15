@@ -133,6 +133,18 @@ details pre{background:#0f172a;padding:14px;border-radius:6px;font-size:11px;col
   </div>
 </div>
 
+<!-- 재고 파일 업로드 -->
+<div class="card" style="padding:14px 18px">
+  <h2 style="margin-bottom:8px">재고현황 파일 업로드
+    <span style="font-size:11px;color:#94a3b8;font-weight:400">ERP 재고현황 엑셀 파일을 업로드하면 오늘 요일의 재고가 자동 입력됩니다</span>
+  </h2>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <input type="file" id="stockFile" accept=".xlsx,.xls,.csv" style="font-size:13px" onchange="loadStockFile(this)">
+    <span id="stockStatus" style="font-size:12px;color:#64748b"></span>
+  </div>
+  <div id="stockResult" style="margin-top:8px;font-size:12px"></div>
+</div>
+
 <div class="card">
   <h2>재고수량 + 입고수량 입력
     <span>
@@ -188,6 +200,8 @@ details pre{background:#0f172a;padding:14px;border-radius:6px;font-size:11px;col
     <div class="d">매일 입고 → <b>익일</b> 출고 (금 입고 → 토 출고)<br>한정수량 = (재고+입고) 기반 배분, 10% 여유 확보</div></div>
   <div class="cond"><div class="t">21492 / 원삼유정란(10구) <span class="tag tag-g">주6회: 일~금</span></div>
     <div class="d">원삼15구와 동일 조건</div></div>
+  <div class="cond"><div class="t">23770 / 구운유정란(10입) <span class="tag tag-g">주6회: 일~금</span></div>
+    <div class="d">매일 입고 → <b>익일</b> 출고 (금 입고 → 토 출고)<br>한정수량 = (재고+입고) 기반 배분, 10% 여유 확보<br><span style="color:#f87171">* 여름(6~8월) 곰팡이 이슈 주의 - 품질점검 필요</span></div></div>
   <div class="cond" style="border-color:#fbbf2440"><div class="t" style="color:#fbbf24">공통 주문수량 조건</div>
     <div class="d"><b>월요일</b> 화~목 대비 <b>+30%</b> (최다) | <b>토요일</b> 화~금 대비 <b>-50%</b> (최소)<br>모든 품목 <b>10% 여유</b> 확보 → 한정수량 = 계산값 x 0.9</div></div>
 </div>
@@ -202,7 +216,85 @@ details pre{background:#0f172a;padding:14px;border-radius:6px;font-size:11px;col
 </div>
 </div>
 
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script>
+// ===== 재고 파일 업로드 =====
+function loadStockFile(input){
+  const file=input.files[0];
+  if(!file)return;
+  document.getElementById('stockStatus').textContent='파일 읽는 중...';
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const data=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+
+      // 생활재코드(col3)로 재고수량(col13) 합산
+      const stockMap={};
+      for(let i=2;i<data.length;i++){
+        const r=data[i];
+        const code=String(r[3]||'').trim();
+        const qty=Number(r[13])||0;
+        if(code){stockMap[code]=(stockMap[code]||0)+qty}
+      }
+
+      // 오늘 요일 확인 (입고일에만 재고 입력)
+      const todayDow=new Date().getDay(); // 0=일,1=월...
+      let applied=0,skipped=0;
+      const details=[];
+
+      P.forEach((p,pi)=>{
+        const code=p.id;
+        const stock=stockMap[code]||0;
+
+        // 오늘이 입고일인 경우에만 해당 요일의 재고란에 입력
+        if(p.inc.includes(todayDow)){
+          const el=document.getElementById(`sk${pi}_${todayDow}`);
+          if(el){el.value=stock;applied++}
+          details.push({nm:p.nm,code,stock,day:D[todayDow],ok:true});
+        }else{
+          // 오늘이 입고일이 아닌 품목은 가장 가까운 다음 입고일에 입력
+          let nextInc=-1;
+          for(let look=0;look<=6;look++){
+            const chk=(todayDow+look)%7;
+            if(p.inc.includes(chk)){nextInc=chk;break}
+          }
+          if(nextInc>=0){
+            const el=document.getElementById(`sk${pi}_${nextInc}`);
+            if(el){el.value=stock;applied++}
+            details.push({nm:p.nm,code,stock,day:D[nextInc]+'(다음입고일)',ok:true});
+          }else{
+            skipped++;
+            details.push({nm:p.nm,code,stock,day:'-',ok:false});
+          }
+        }
+      });
+
+      updateTotals();
+
+      const fileName=file.name;
+      const dateMatch=fileName.match(/(\d{4})(\d{2})(\d{2})/);
+      const fileDate=dateMatch?`${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}`:'';
+
+      document.getElementById('stockStatus').innerHTML=`<span style="color:#4ade80">완료!</span> ${fileName} ${fileDate?'('+fileDate+')':''}`;
+      document.getElementById('stockResult').innerHTML=`
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:6px;padding:10px;margin-top:4px">
+          <div style="color:#4ade80;margin-bottom:6px">재고 반영: ${applied}건 (오늘: ${D[todayDow]}요일)</div>
+          <table class="tbl" style="font-size:11px">
+            <thead><tr><th>품목</th><th>코드</th><th>재고수량</th><th>반영 요일</th></tr></thead>
+            <tbody>${details.map(d=>`<tr><td class="lbl">${d.nm}</td><td>${d.code}</td>
+              <td style="color:#f59e0b;font-weight:700">${d.stock.toLocaleString()}</td>
+              <td style="color:${d.ok?'#4ade80':'#64748b'}">${d.day}</td></tr>`).join('')}
+            </tbody></table>
+        </div>`;
+    }catch(err){
+      document.getElementById('stockStatus').innerHTML=`<span style="color:#f87171">오류: ${err.message}</span>`;
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
 // ===== 데이터 =====
 const P = [
   {id:'27156',nm:'강화유정란(15구)',sup:'강화유정란농장',
@@ -222,7 +314,10 @@ const P = [
    dq:{0:700,1:600,2:600,3:650,4:700,5:300}, c:'#4ade80'},
   {id:'21492',nm:'원삼유정란(10구)',sup:'원삼양계',
    inc:[0,1,2,3,4,5], sell:{0:[1],1:[2],2:[3],3:[4],4:[5],5:[6]},
-   dq:{0:100,1:50,2:50,3:50,4:50,5:30}, c:'#34d399'}
+   dq:{0:100,1:50,2:50,3:50,4:50,5:30}, c:'#34d399'},
+  {id:'23770',nm:'구운유정란(10입)',sup:'원삼양계',
+   inc:[0,1,2,3,4,5], sell:{0:[1],1:[2],2:[3],3:[4],4:[5],5:[6]},
+   dq:{0:360,1:360,2:360,3:360,4:360,5:360}, c:'#fbbf24'}
 ];
 const D=['일','월','화','수','목','금','토'];
 const W={0:1.0,1:1.3,2:1.0,3:1.0,4:1.0,5:1.0,6:0.5}; // 요일가중치
